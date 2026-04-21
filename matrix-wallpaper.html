@@ -1,0 +1,1694 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Matrix Wallpaper Generator</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: #0a0a0a;
+      color: #00ff41;
+      font-family: 'Share Tech Mono', monospace;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 28px 16px 40px;
+      gap: 24px;
+    }
+    body.hacker-mode {
+      padding: 0;
+      align-items: stretch;
+      gap: 0;
+      overflow: hidden;
+    }
+
+    header {
+      font-size: 1.15rem;
+      letter-spacing: 0.22em;
+      color: #00ff41;
+      text-shadow: 0 0 14px rgba(0,255,65,0.6);
+      opacity: 0.9;
+    }
+    body.hacker-mode header { display: none; }
+
+    #launch-screen {
+      width: min(760px, 100%);
+      min-height: calc(100vh - 120px);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 28px;
+    }
+    #launch-screen.hidden { display: none; }
+    .launch-title {
+      font-size: clamp(1.4rem, 3vw, 2.5rem);
+      letter-spacing: 0.22em;
+      color: #c8ffc8;
+      text-shadow: 0 0 18px rgba(0,255,65,0.45);
+    }
+    .launch-options {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 14px;
+    }
+    .launch-card {
+      min-height: 180px;
+      padding: 22px;
+      background: #080c08;
+      border: 1px solid rgba(0,255,65,0.28);
+      border-radius: 6px;
+      color: #00ff41;
+      font-family: 'Share Tech Mono', monospace;
+      text-align: left;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s, box-shadow 0.15s;
+    }
+    .launch-card:hover {
+      background: #0b130b;
+      border-color: #00ff41;
+      box-shadow: 0 0 24px rgba(0,255,65,0.14);
+    }
+    .launch-card strong {
+      display: block;
+      margin-bottom: 16px;
+      font-size: 1rem;
+      letter-spacing: 0.18em;
+    }
+    .launch-card span {
+      display: block;
+      color: rgba(186,255,201,0.68);
+      font-size: 0.78rem;
+      line-height: 1.6;
+    }
+    #image-app {
+      width: min(1920px, 100%);
+      display: none;
+      grid-template-columns: minmax(0, 1fr) 360px;
+      gap: 18px;
+      align-items: start;
+    }
+    #image-app.active { display: grid; }
+    #image-app.active:not(.loaded) { grid-template-columns: 1fr; }
+    #image-main {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+    #image-toolbar {
+      width: 100%;
+      max-width: 1920px;
+      display: none;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+    #image-toolbar.visible { display: flex; }
+    #controls.collapsed { display: none !important; }
+    #hacker-stage {
+      position: fixed;
+      inset: 0;
+      display: none;
+      background: #000;
+      overflow: hidden;
+    }
+    #hacker-stage.active { display: block; }
+    #hacker-stage #matrix-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      opacity: 0;
+      transition: opacity 0.4s;
+    }
+    #hacker-stage #canvas-wrap {
+      position: absolute;
+      inset: 0;
+      display: block !important;
+      width: 100%;
+      max-width: none;
+      border: 0;
+      border-radius: 0;
+    }
+    #terminal-screen {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      height: 100%;
+      padding: clamp(18px, 3vw, 48px);
+      color: #00ff41;
+      font-size: clamp(0.9rem, 1.8vw, 1.55rem);
+      line-height: 1.45;
+      text-shadow: 0 0 10px rgba(0,255,65,0.45);
+      white-space: pre-wrap;
+      outline: none;
+    }
+    #terminal-lines { max-width: 980px; }
+    #terminal-cursor {
+      display: inline-block;
+      width: 0.65em;
+      height: 0.65em;
+      margin-left: 0.1em;
+      border-radius: 50%;
+      background: #00ff41;
+      box-shadow: 0 0 16px rgba(0,255,65,0.85);
+      animation: blink 0.85s steps(2, start) infinite;
+      vertical-align: baseline;
+    }
+    @keyframes blink { 50% { opacity: 0; } }
+
+    /* ── Matrix conversation mode ─────────────────────────── */
+    #terminal-screen { transition: opacity 0.7s; }
+    .ml-q {
+      color: #c8ffc8;
+      font-size: 1.18em;
+      text-shadow: 0 0 22px rgba(0,255,65,0.95), 0 0 48px rgba(0,255,65,0.45);
+      letter-spacing: 0.06em;
+    }
+    .ml-p {
+      color: rgba(0,255,65,0.5);
+      letter-spacing: 0.28em;
+      font-size: 0.86em;
+    }
+    .ml-w { color: #a0ffb0; text-shadow: 0 0 14px rgba(0,255,65,0.75); }
+    .ml-b { color: rgba(0,255,65,0.52); font-size: 0.86em; }
+    .ml-bar { color: rgba(0,255,65,0.60); font-size: 0.86em; }
+
+    @keyframes matrix-glitch {
+      0%   { text-shadow: 0 0 10px rgba(0,255,65,0.45); transform: translate(0); }
+      18%  { text-shadow: -3px 0 #ff0040, 3px 0 #00ffff, 0 0 10px rgba(0,255,65,0.45); transform: translate(-2px, 0); }
+      36%  { text-shadow: 3px 0 #ff0040, -3px 0 #00ffff; transform: translate(2px, 1px); }
+      55%  { text-shadow: 0 0 10px rgba(0,255,65,0.45); transform: translate(0); }
+      74%  { text-shadow: -2px 0 rgba(0,255,65,0.8), 2px 0 rgba(255,0,64,0.4); transform: translate(-1px, -1px); }
+      100% { text-shadow: 0 0 10px rgba(0,255,65,0.45); transform: translate(0); }
+    }
+    #terminal-screen.matrix-glitch { animation: matrix-glitch 0.32s steps(2) infinite; }
+
+    #drop-zone {
+      width: 100%; max-width: 640px;
+      border: 2px dashed rgba(0,255,65,0.45);
+      border-radius: 6px;
+      padding: 68px 24px;
+      display: flex; flex-direction: column;
+      align-items: center; gap: 18px;
+      cursor: pointer;
+      transition: background 0.2s, border-color 0.2s, box-shadow 0.2s;
+      user-select: none;
+    }
+    #drop-zone:hover, #drop-zone.drag-over {
+      background: rgba(0,255,65,0.04);
+      border-color: #00ff41;
+      box-shadow: 0 0 28px rgba(0,255,65,0.14);
+    }
+    #drop-zone .up-icon { color: #00ff41; opacity: 0.55; }
+    #drop-zone .up-label {
+      font-size: 0.88rem; letter-spacing: 0.18em;
+      color: #00ff41; opacity: 0.65;
+    }
+
+    #canvas-wrap {
+      width: 100%; max-width: 1920px;
+      border: 1px solid #1a3a1a; border-radius: 4px;
+      overflow: hidden; display: none;
+    }
+    canvas { display: block; width: 100%; height: auto; }
+
+    #controls {
+      width: 100%; max-width: 360px;
+      background: #111; border: 1px solid #1c2e1c;
+      border-radius: 6px; padding: 22px 20px;
+      flex-direction: column; gap: 18px; display: none;
+      position: sticky;
+      top: 18px;
+    }
+
+    .section-lbl {
+      font-size: 0.68rem; letter-spacing: 0.22em;
+      color: #00ff41; opacity: 0.35;
+      text-transform: uppercase; margin-bottom: -4px;
+    }
+
+    .ctrl-row { display: flex; flex-direction: column; gap: 8px; }
+    .ctrl-head { display: flex; justify-content: space-between; align-items: baseline; }
+    .ctrl-name { font-size: 0.78rem; letter-spacing: 0.12em; color: #00ff41; opacity: 0.68; }
+    .ctrl-val  { font-size: 0.78rem; color: #00ff41; }
+
+    input[type="range"] {
+      -webkit-appearance: none; appearance: none;
+      width: 100%; height: 3px;
+      background: #1e3a1e; border-radius: 2px;
+      outline: none; cursor: pointer;
+    }
+    input[type="range"]:disabled { opacity: 0.42; cursor: default; }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 15px; height: 15px; border-radius: 50%;
+      background: #00ff41; cursor: pointer;
+      box-shadow: 0 0 8px rgba(0,255,65,0.5);
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 15px; height: 15px; border-radius: 50%;
+      background: #00ff41; border: none; cursor: pointer;
+    }
+
+    .toggle-row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .tog-btn {
+      padding: 8px 14px;
+      background: transparent;
+      border: 1px solid rgba(0,255,65,0.35);
+      color: #00ff41;
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 0.76rem; letter-spacing: 0.1em;
+      cursor: pointer; border-radius: 3px;
+      transition: background 0.14s, border-color 0.14s, color 0.14s;
+    }
+    .tog-btn:hover:not(.active) {
+      border-color: #00ff41; background: rgba(0,255,65,0.07);
+    }
+    .tog-btn.active { background: #00ff41; border-color: #00ff41; color: #000; }
+
+    .mode-row { display: flex; gap: 8px; }
+    .mode-btn {
+      flex: 1; padding: 9px 4px;
+      background: transparent; border: 1px solid rgba(0,255,65,0.35);
+      color: #00ff41; font-family: 'Share Tech Mono', monospace;
+      font-size: 0.76rem; letter-spacing: 0.1em;
+      cursor: pointer; border-radius: 3px;
+      transition: background 0.14s, border-color 0.14s, color 0.14s;
+    }
+    .mode-btn:hover:not(.active) {
+      border-color: #00ff41; background: rgba(0,255,65,0.07);
+    }
+    .mode-btn.active { background: #00ff41; border-color: #00ff41; color: #000; }
+
+    .act-row { display: flex; gap: 10px; }
+    .hacker-console {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    #hacker-output {
+      width: 100%;
+      min-height: 118px;
+      max-height: 210px;
+      resize: vertical;
+      padding: 12px;
+      background: #050805;
+      border: 1px solid rgba(0,255,65,0.28);
+      border-radius: 3px;
+      color: #baffc9;
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 0.78rem;
+      line-height: 1.45;
+      outline: none;
+      box-shadow: inset 0 0 18px rgba(0,255,65,0.06);
+    }
+    #hacker-output:disabled {
+      color: rgba(0,255,65,0.32);
+      cursor: default;
+    }
+    .btn {
+      flex: 1; padding: 11px 8px;
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 0.78rem; letter-spacing: 0.1em;
+      cursor: pointer; border-radius: 3px;
+      transition: background 0.14s, border-color 0.14s, box-shadow 0.14s;
+    }
+    .btn-primary {
+      background: #00ff41; border: 1px solid #00ff41; color: #000; font-weight: bold;
+    }
+    .btn-primary:hover {
+      background: #00e03a; border-color: #00e03a;
+      box-shadow: 0 0 14px rgba(0,255,65,0.35);
+    }
+    .btn-secondary {
+      background: transparent; border: 1px solid rgba(0,255,65,0.35); color: #00ff41;
+    }
+    .btn-secondary:hover { border-color: #00ff41; background: rgba(0,255,65,0.07); }
+
+    /* depth-layer indicator strip */
+    #layer-strip {
+      display: none;
+      width: 100%; max-width: 640px;
+      gap: 6px;
+    }
+    #layer-strip.visible { display: flex; }
+    .layer-pill {
+      flex: 1; padding: 5px;
+      border-radius: 3px; border: 1px solid #1a3a1a;
+      font-size: 0.65rem; letter-spacing: 0.1em;
+      text-align: center; color: #00ff41;
+    }
+    .layer-pill.far  { opacity: 0.35; }
+    .layer-pill.mid  { opacity: 0.70; }
+    .layer-pill.near { opacity: 1.00; text-shadow: 0 0 8px rgba(0,255,65,0.5); }
+
+    @media (max-width: 500px) {
+      header { font-size: 0.95rem; }
+      #drop-zone { padding: 52px 20px; }
+      .mode-row { gap: 6px; }
+      .act-row { flex-direction: column; }
+    }
+    @media (max-width: 980px) {
+      #image-app.active { grid-template-columns: 1fr; }
+      #controls { max-width: 100%; position: static; }
+      .launch-options { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<header>[ MATRIX WALLPAPER ]</header>
+
+<div id="launch-screen">
+  <div class="launch-title">MATRIX WALLPAPER</div>
+  <div class="launch-options">
+    <button class="launch-card" id="choose-image">
+      <strong>IMAGE</strong>
+      <span>Upload a picture, tune the rain, and export a Matrix frame.</span>
+    </button>
+    <button class="launch-card" id="choose-hacker">
+      <strong>HACKER</strong>
+      <span>Start on a blank terminal. Type anything and let the screen get consumed.</span>
+    </button>
+    <button class="launch-card" id="choose-matrix">
+      <strong>ENTER THE MATRIX</strong>
+      <span>Wake up. A conversation is waiting. See how deep the rabbit hole goes. Press M to disconnect at any time.</span>
+    </button>
+  </div>
+</div>
+
+<div id="image-app">
+<div id="image-main">
+
+<div id="drop-zone" role="button" tabindex="0" aria-label="Upload image">
+  <svg class="up-icon" width="54" height="54" viewBox="0 0 24 24" fill="none"
+       stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"
+       aria-hidden="true">
+    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+    <polyline points="17 8 12 3 7 8"/>
+    <line x1="12" y1="3" x2="12" y2="15"/>
+  </svg>
+  <span class="up-label">DROP IMAGE · CLICK TO UPLOAD</span>
+  <input type="file" id="file-input" accept="image/*" hidden>
+</div>
+
+<div id="canvas-wrap">
+  <canvas id="matrix-canvas"></canvas>
+</div>
+
+<div id="image-toolbar">
+  <button class="tog-btn" id="controls-toggle">HIDE CONTROLS</button>
+  <button class="tog-btn" id="home-btn">HOME</button>
+</div>
+
+<!-- shown only in 3D mode: labels each depth layer -->
+<div id="layer-strip">
+  <div class="layer-pill far">FAR · slow · small</div>
+  <div class="layer-pill mid">MID · base · medium</div>
+  <div class="layer-pill near">NEAR · fast · large</div>
+</div>
+
+</div><!-- /image-main -->
+
+<div id="controls">
+
+  <span class="section-lbl">Animation</span>
+
+  <div class="ctrl-row">
+    <div class="ctrl-head">
+      <span class="ctrl-name">SPEED</span>
+      <span class="ctrl-val" id="fps-val">30 fps</span>
+    </div>
+    <input type="range" id="fps-slider" min="5" max="60" step="1" value="30">
+  </div>
+
+  <div class="ctrl-row">
+    <div class="ctrl-head">
+      <span class="ctrl-name">FONT SIZE</span>
+      <span class="ctrl-val" id="font-val">16 px</span>
+    </div>
+    <input type="range" id="font-slider" min="8" max="28" step="2" value="16">
+  </div>
+
+  <div class="ctrl-row">
+    <div class="ctrl-head">
+      <span class="ctrl-name">TRAIL LENGTH</span>
+      <span class="ctrl-val" id="trail-val">6</span>
+    </div>
+    <input type="range" id="trail-slider" min="1" max="20" step="1" value="6">
+  </div>
+
+  <div class="ctrl-row">
+    <div class="ctrl-head">
+      <span class="ctrl-name">SPEED VARIANCE</span>
+      <span class="ctrl-val" id="svar-val">3</span>
+    </div>
+    <input type="range" id="svar-slider" min="0" max="10" step="1" value="3">
+  </div>
+
+  <div class="ctrl-row">
+    <div class="ctrl-head">
+      <span class="ctrl-name">3D DEPTH LAYERS</span>
+    </div>
+    <div class="toggle-row">
+      <button class="tog-btn" id="depth-btn">3D: OFF</button>
+    </div>
+  </div>
+
+  <span class="section-lbl">Image Reveal</span>
+
+  <div class="ctrl-row">
+    <div class="ctrl-head">
+      <span class="ctrl-name">IMAGE CONTRAST</span>
+      <span class="ctrl-val" id="contrast-val">AUTO</span>
+    </div>
+    <input type="range" id="contrast-slider" min="40" max="220" step="5" value="120" disabled>
+  </div>
+
+  <div class="ctrl-row">
+    <div class="ctrl-head">
+      <span class="ctrl-name">IMAGE CLARITY</span>
+      <span class="ctrl-val" id="clarity-val">65</span>
+    </div>
+    <input type="range" id="clarity-slider" min="0" max="100" step="1" value="65">
+  </div>
+
+  <div class="ctrl-row">
+    <div class="ctrl-head">
+      <span class="ctrl-name">AUTO CONTRAST</span>
+    </div>
+    <div class="toggle-row">
+      <button class="tog-btn active" id="auto-contrast-btn">AUTO: ON</button>
+    </div>
+  </div>
+
+  <span class="section-lbl">Color Mode</span>
+
+  <div class="mode-row">
+    <button class="mode-btn active" data-mode="classic">CLASSIC</button>
+    <button class="mode-btn"        data-mode="chromatic">CHROMATIC</button>
+  </div>
+
+  <div class="act-row">
+    <button class="btn btn-primary"   id="download-btn">DOWNLOAD FRAME</button>
+    <button class="btn btn-secondary" id="change-btn">CHANGE IMAGE</button>
+  </div>
+
+</div><!-- /controls -->
+</div><!-- /image-app -->
+
+<div id="hacker-stage">
+  <div id="terminal-screen" tabindex="0">
+    <div id="terminal-lines"></div><span id="terminal-cursor"></span>
+  </div>
+</div>
+
+<script>
+'use strict';
+
+/* ════════════════════════════════════════════════════════════
+   CONSTANTS
+════════════════════════════════════════════════════════════ */
+const CHARS = 'ｦｧｨｩｪｫｬｭｮｯｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄﾅﾆﾇﾈﾉﾊﾋﾌﾍﾎﾏﾐﾑﾒﾓﾔﾕﾖﾗﾘﾙﾚﾛﾜﾝ0123456789';
+const MAX_W = 1920;
+const HACKER_TOKENS = [
+  'const', 'matrix', 'trace', 'cipher', 'payload', 'await', 'decrypt', 'stream',
+  'kernel', 'proxy', 'socket', 'inject', 'render', 'vector', 'signal', 'access',
+  'while', 'return', 'buffer', 'packet', 'neural', 'shadow', 'route', 'echo'
+];
+
+// Three depth layers: far (background) → mid → near (foreground).
+// scaleFont   : character size relative to the base fontSize slider
+// speedMult   : how many base-rows worth of pixels this layer travels per frame
+// bright      : globalAlpha ceiling for characters in this layer (depth fog)
+// settleMult  : settle probability multiplier (mid layer is the primary reveal surface)
+const LAYER_CONFIG = [
+  { scaleFont: 0.52, speedMult: 0.38, bright: 0.28, settleMult: 0.25 }, // far
+  { scaleFont: 1.00, speedMult: 1.00, bright: 0.82, settleMult: 1.00 }, // mid
+  { scaleFont: 1.85, speedMult: 1.70, bright: 1.00, settleMult: 0.55 }, // near
+];
+
+/* ════════════════════════════════════════════════════════════
+   DOM REFS
+════════════════════════════════════════════════════════════ */
+const dropZone    = document.getElementById('drop-zone');
+const fileInput   = document.getElementById('file-input');
+const canvasWrap  = document.getElementById('canvas-wrap');
+const canvas      = document.getElementById('matrix-canvas');
+const ctx         = canvas.getContext('2d');
+const controlsEl  = document.getElementById('controls');
+const layerStrip  = document.getElementById('layer-strip');
+const launchScreen = document.getElementById('launch-screen');
+const imageApp    = document.getElementById('image-app');
+const imageMain   = document.getElementById('image-main');
+const hackerStage = document.getElementById('hacker-stage');
+const terminalScreen = document.getElementById('terminal-screen');
+const terminalLines = document.getElementById('terminal-lines');
+const chooseImageBtn = document.getElementById('choose-image');
+const chooseHackerBtn = document.getElementById('choose-hacker');
+const controlsToggle = document.getElementById('controls-toggle');
+const homeBtn = document.getElementById('home-btn');
+
+const fpsSlider    = document.getElementById('fps-slider');
+const fontSlider   = document.getElementById('font-slider');
+const trailSlider  = document.getElementById('trail-slider');
+const svarSlider   = document.getElementById('svar-slider');
+const contrastSlider = document.getElementById('contrast-slider');
+const claritySlider = document.getElementById('clarity-slider');
+const depthBtn     = document.getElementById('depth-btn');
+const autoContrastBtn = document.getElementById('auto-contrast-btn');
+
+const fpsVal    = document.getElementById('fps-val');
+const fontVal   = document.getElementById('font-val');
+const trailVal  = document.getElementById('trail-val');
+const svarVal   = document.getElementById('svar-val');
+const contrastVal = document.getElementById('contrast-val');
+const clarityVal = document.getElementById('clarity-val');
+
+/* ════════════════════════════════════════════════════════════
+   LIVE CONTROL STATE  (read directly inside drawFrame)
+════════════════════════════════════════════════════════════ */
+let fps           = 30;
+let fontSize      = 16;
+let trailLength   = 6;
+let speedVariance = 3;   // 0–10 — randomises per-column speed within each layer
+let contrastAmount = 120; // 40–220 — manual image reveal contrast
+let clarityAmount  = 65;  // 0–100 — classic-mode reveal strength
+let autoContrast   = true;
+let colorMode     = 'classic';
+let use3D         = false;
+let hackerMode    = false;
+let hackerChars   = 0;
+let hackerIntensity = 0;
+let terminalSeed  = 0;
+let appMode       = 'launch';
+
+// Matrix conversation mode
+let matrixConvActive    = false;
+let matrixConvWaiting   = false;
+let matrixConvStep      = 0;
+let matrixConvIntensity = 0;
+let matrixConvTimer     = null;
+let matrixConvLines     = [];
+
+/* ════════════════════════════════════════════════════════════
+   IMAGE DATA
+════════════════════════════════════════════════════════════ */
+let imgEl     = null;    // HTMLImageElement for sizing and downloads
+let imgPx     = null;    // Uint8ClampedArray — pre-sampled at canvas resolution
+let imgW      = 0;
+let imgH      = 0;
+let imgTone   = { low: 0, high: 1, gamma: 1 };
+let classicTone = { low: 0, high: 1, gamma: 0.65 };
+
+/* ════════════════════════════════════════════════════════════
+   LAYER STATE
+   Each layer object:
+   {
+     fs         : font size in px
+     bright     : globalAlpha ceiling (depth fog)
+     speedMult  : base speed multiplier for this layer
+     settleMult : settle probability scale
+     numCols    : columns  (canvas.width  / fs)
+     numRows    : rows     (ceil(canvas.height / fs) + 1)
+     pos        : Float32Array(numCols)  — y in canvas pixels (float, negative = above canvas)
+     colSpeed   : Float32Array(numCols)  — pixels advanced per animation frame
+     settled    : Array(numCols * numRows) — null | { framesLeft, maxFrames, char }
+     settleWt   : Float32Array(numCols * numRows) — pre-baked settle probability weight
+   }
+════════════════════════════════════════════════════════════ */
+let layers = [];
+
+/* ════════════════════════════════════════════════════════════
+   ANIMATION BOOKKEEPING
+════════════════════════════════════════════════════════════ */
+let animId   = null;
+let lastTime = 0;
+
+function stopAnimation() {
+  if (animId !== null) cancelAnimationFrame(animId);
+  animId = null;
+}
+
+function enterImageMode() {
+  appMode = 'image';
+  hackerMode = false;
+  document.body.classList.remove('hacker-mode');
+  launchScreen.classList.add('hidden');
+  hackerStage.classList.remove('active');
+  imageApp.classList.add('active');
+  imageMain.insertBefore(canvasWrap, document.getElementById('image-toolbar'));
+  canvas.style.opacity = 1;
+  if (imgEl) {
+    imageApp.classList.add('loaded');
+    canvasWrap.style.display = 'block';
+    document.getElementById('image-toolbar').classList.add('visible');
+    controlsEl.style.display = 'flex';
+    restartAnimation();
+  } else {
+    imageApp.classList.remove('loaded');
+    dropZone.style.display = 'flex';
+    canvasWrap.style.display = 'none';
+    controlsEl.style.display = 'none';
+    document.getElementById('image-toolbar').classList.remove('visible');
+  }
+}
+
+function enterHackerMode() {
+  appMode = 'hacker';
+  hackerMode = true;
+  hackerChars = 0;
+  hackerIntensity = 0;
+  terminalSeed = 0;
+  colorMode = 'classic';
+  use3D = true;
+  document.body.classList.add('hacker-mode');
+  launchScreen.classList.add('hidden');
+  imageApp.classList.remove('active');
+  controlsEl.style.display = 'none';
+  layerStrip.classList.remove('visible');
+  hackerStage.classList.add('active');
+  hackerStage.insertBefore(canvasWrap, terminalScreen);
+  setupHackerCanvas();
+  updateHackerTerminal();
+  startAnimation();
+  terminalScreen.focus();
+}
+
+function goHome() {
+  if (matrixConvActive) {
+    matrixConvActive = false;
+    matrixConvWaiting = false;
+    if (matrixConvTimer) { clearTimeout(matrixConvTimer); matrixConvTimer = null; }
+    terminalScreen.style.opacity = '';
+    terminalScreen.classList.remove('matrix-glitch');
+  }
+  stopAnimation();
+  appMode = 'launch';
+  hackerMode = false;
+  document.body.classList.remove('hacker-mode');
+  hackerStage.classList.remove('active');
+  imageApp.classList.remove('active');
+  launchScreen.classList.remove('hidden');
+  controlsEl.classList.remove('collapsed');
+  controlsToggle.textContent = 'HIDE CONTROLS';
+  if (canvasWrap.parentElement !== imageMain) {
+    imageMain.insertBefore(canvasWrap, document.getElementById('image-toolbar'));
+  }
+}
+
+function setupHackerCanvas() {
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  canvas.width = w;
+  canvas.height = h;
+  imgW = w;
+  imgH = h;
+  imgEl = null;
+  imgPx = new Uint8ClampedArray(w * h * 4);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      const v = ((x * 13 + y * 7) % 97) < 9 ? 35 : 2;
+      imgPx[i] = v; imgPx[i + 1] = v; imgPx[i + 2] = v; imgPx[i + 3] = 255;
+    }
+  }
+  analyzeImageTone();
+  canvasWrap.style.display = 'block';
+  canvas.style.opacity = 0;
+  reinitCanvas();
+}
+
+/* ════════════════════════════════════════════════════════════
+   FILE INPUT
+════════════════════════════════════════════════════════════ */
+dropZone.addEventListener('click', () => fileInput.click());
+dropZone.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') fileInput.click(); });
+document.getElementById('change-btn').addEventListener('click', () => fileInput.click());
+chooseImageBtn.addEventListener('click', enterImageMode);
+chooseHackerBtn.addEventListener('click', enterHackerMode);
+homeBtn.addEventListener('click', goHome);
+controlsToggle.addEventListener('click', () => {
+  controlsEl.classList.toggle('collapsed');
+  controlsToggle.textContent = controlsEl.classList.contains('collapsed') ? 'SHOW CONTROLS' : 'HIDE CONTROLS';
+});
+
+fileInput.addEventListener('change', e => {
+  if (e.target.files[0]) loadImage(e.target.files[0]);
+  e.target.value = '';
+});
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+dropZone.addEventListener('dragleave', e => { if (!dropZone.contains(e.relatedTarget)) dropZone.classList.remove('drag-over'); });
+dropZone.addEventListener('drop', e => {
+  e.preventDefault(); dropZone.classList.remove('drag-over');
+  const f = e.dataTransfer.files[0];
+  if (f && f.type.startsWith('image/')) loadImage(f);
+});
+
+/* ════════════════════════════════════════════════════════════
+   CONTROL EVENTS
+════════════════════════════════════════════════════════════ */
+fpsSlider.addEventListener('input', () => {
+  fps = +fpsSlider.value;
+  fpsVal.textContent = fps + ' fps';
+});
+
+fontSlider.addEventListener('input', () => {
+  fontSize = +fontSlider.value;
+  fontVal.textContent = fontSize + ' px';
+  restartAnimation(); // grid dims change → full reinit
+});
+
+trailSlider.addEventListener('input', () => {
+  trailLength = +trailSlider.value;
+  trailVal.textContent = trailLength;
+  // read live in drawFrame — no reinit needed
+});
+
+svarSlider.addEventListener('input', () => {
+  speedVariance = +svarSlider.value;
+  svarVal.textContent = speedVariance;
+  rebuildSpeeds(); // reassign per-column speeds without resetting positions
+});
+
+contrastSlider.addEventListener('input', () => {
+  contrastAmount = +contrastSlider.value;
+  contrastVal.textContent = autoContrast ? 'AUTO' : contrastAmount + '%';
+  if (imgEl) restartAnimation();
+});
+
+claritySlider.addEventListener('input', () => {
+  clarityAmount = +claritySlider.value;
+  clarityVal.textContent = clarityAmount;
+  if (imgEl) restartAnimation();
+});
+
+autoContrastBtn.addEventListener('click', () => {
+  autoContrast = !autoContrast;
+  autoContrastBtn.textContent = autoContrast ? 'AUTO: ON' : 'AUTO: OFF';
+  autoContrastBtn.classList.toggle('active', autoContrast);
+  contrastSlider.disabled = autoContrast;
+  contrastVal.textContent = autoContrast ? 'AUTO' : contrastAmount + '%';
+  if (imgEl) restartAnimation();
+});
+
+hackerStage.addEventListener('click', () => terminalScreen.focus());
+terminalScreen.addEventListener('keydown', e => {
+  if (matrixConvActive) { handleMatrixKey(e); return; }
+  if (!hackerMode) return;
+  if ((e.ctrlKey || e.metaKey) && ['a', 'c'].includes(e.key.toLowerCase())) return;
+
+  e.preventDefault();
+  if (e.key === 'Backspace') {
+    hackerChars = Math.max(0, hackerChars - 8);
+  } else if (e.key === 'Escape') {
+    goHome();
+    return;
+  } else if (e.key === 'Enter') {
+    hackerChars += 18;
+  } else if (e.key.length === 1 || e.key === 'Tab') {
+    hackerChars += e.key === 'Tab' ? 6 : 1;
+  }
+  bumpHackerIntensity();
+  updateHackerTerminal();
+});
+
+terminalScreen.addEventListener('paste', e => {
+  if (!hackerMode) return;
+  e.preventDefault();
+  hackerChars += (e.clipboardData || window.clipboardData).getData('text').length;
+  bumpHackerIntensity(0.12);
+  updateHackerTerminal();
+});
+
+window.addEventListener('resize', () => {
+  if (appMode === 'hacker' || appMode === 'matrix') {
+    setupHackerCanvas();
+    initLayers();
+    if (appMode === 'hacker') updateHackerTerminal();
+    if (appMode === 'matrix') renderMatrixConv();
+  }
+});
+
+depthBtn.addEventListener('click', () => {
+  use3D = !use3D;
+  depthBtn.textContent = use3D ? '3D: ON' : '3D: OFF';
+  depthBtn.classList.toggle('active', use3D);
+  layerStrip.classList.toggle('visible', use3D);
+  if (imgEl) restartAnimation();
+});
+
+document.querySelectorAll('.mode-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    colorMode = btn.dataset.mode;
+    document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    if (imgEl) restartAnimation();
+  });
+});
+
+document.getElementById('download-btn').addEventListener('click', () => {
+  const a = document.createElement('a');
+  a.href = canvas.toDataURL('image/png');
+  a.download = 'matrix-wallpaper.png';
+  a.click();
+});
+
+/* ════════════════════════════════════════════════════════════
+   IMAGE LOADING
+════════════════════════════════════════════════════════════ */
+function loadImage(file) {
+  const url = URL.createObjectURL(file);
+  const img = new Image();
+
+  img.onload = () => {
+    URL.revokeObjectURL(url);
+
+    let w = img.naturalWidth, h = img.naturalHeight;
+    if (w > MAX_W) { h = Math.round(h * MAX_W / w); w = MAX_W; }
+
+    imgW = w; imgH = h; imgEl = img;
+    // Pre-sample full image at canvas resolution — zero per-frame getImageData.
+    const off = document.createElement('canvas');
+    off.width = w; off.height = h;
+    const offCtx = off.getContext('2d');
+    offCtx.drawImage(img, 0, 0, w, h);
+    imgPx = offCtx.getImageData(0, 0, w, h).data;
+    analyzeImageTone();
+
+    canvas.width = w; canvas.height = h;
+
+    dropZone.style.display   = 'none';
+    canvasWrap.style.display = 'block';
+    controlsEl.style.display = 'flex';
+    imageApp.classList.add('loaded');
+    controlsEl.classList.remove('collapsed');
+    controlsToggle.textContent = 'HIDE CONTROLS';
+    document.getElementById('image-toolbar').classList.add('visible');
+
+    reinitCanvas();
+    startAnimation();
+  };
+
+  img.onerror = () => { URL.revokeObjectURL(url); alert('Could not load image.'); };
+  img.src = url;
+}
+
+/* ════════════════════════════════════════════════════════════
+   CANVAS RESET
+════════════════════════════════════════════════════════════ */
+function reinitCanvas() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  for (const lyr of layers) if (lyr.settled) lyr.settled.fill(null);
+}
+
+/* ════════════════════════════════════════════════════════════
+   HELPERS
+════════════════════════════════════════════════════════════ */
+function randChar() { return CHARS[Math.floor(Math.random() * CHARS.length)]; }
+function randDigit() { return String(Math.floor(Math.random() * 10)); }
+function hackerLevel() {
+  if (matrixConvActive) return matrixConvIntensity;
+  return hackerMode ? hackerIntensity : 0;
+}
+
+function fakeCodeLine(seed) {
+  const a = HACKER_TOKENS[seed % HACKER_TOKENS.length];
+  const b = HACKER_TOKENS[(seed * 7 + 3) % HACKER_TOKENS.length];
+  const c = HACKER_TOKENS[(seed * 11 + 5) % HACKER_TOKENS.length];
+  const hex = ((seed * 2654435761) >>> 0).toString(16).padStart(8, '0');
+  const forms = [
+    `await ${a}.${b}("0x${hex.slice(0, 6)}")`,
+    `if (${a}.${b} === 0x${hex.slice(2, 6)}) ${c}.unlock()`,
+    `for (let i=${seed % 9}; i<${12 + seed % 48}; i++) ${a}[i] ^= ${seed % 255}`,
+    `${a}.${b}.pipe(${c}.stream("${hex.slice(4)}"))`,
+    `return ${a}.map(x => ${b}(x, 0x${hex.slice(0, 4)}))`
+  ];
+  return forms[seed % forms.length] + ';';
+}
+
+function bumpHackerIntensity(extra = 0) {
+  const typed = clamp01(hackerChars / 700);
+  const jump = 0.018 + Math.random() * 0.055 + extra;
+  hackerIntensity = clamp01(Math.max(hackerIntensity + jump, typed * (0.72 + Math.random() * 0.28)));
+}
+
+function updateHackerTerminal() {
+  if (matrixConvActive) return;
+  canvas.style.opacity = hackerIntensity <= 0.08 ? 0 : 0.08 + hackerIntensity * 0.78;
+  if (hackerChars === 0) {
+    terminalLines.textContent = '';
+    return;
+  }
+
+  const lines = Math.max(1, Math.ceil(hackerChars / 18));
+  const visible = [];
+  for (let i = Math.max(0, lines - 18); i < lines; i++) {
+    visible.push('C:\\MATRIX>' + fakeCodeLine(i + terminalSeed));
+  }
+  terminalLines.textContent = visible.join('\n');
+}
+
+function currentSettleDensity() {
+  return 7 + hackerLevel() * 13;
+}
+
+function currentSettleSecs() {
+  return 3 + hackerLevel() * 10;
+}
+
+// canvas pixel → pre-sampled imgPx (1:1 because canvas.width === imgW)
+function sampleRGB(cx, cy) {
+  const x = Math.max(0, Math.min(imgW - 1, cx | 0));
+  const y = Math.max(0, Math.min(imgH - 1, cy | 0));
+  const i = (y * imgW + x) * 4;
+  return [imgPx[i], imgPx[i+1], imgPx[i+2]];
+}
+
+function clamp01(v) { return Math.max(0, Math.min(1, v)); }
+
+function luminance01(r, g, b) {
+  return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+}
+
+function analyzeImageTone() {
+  const hist = new Uint32Array(256);
+  let sum = 0;
+  const total = imgW * imgH;
+
+  for (let i = 0; i < imgPx.length; i += 4) {
+    const lum = luminance01(imgPx[i], imgPx[i + 1], imgPx[i + 2]);
+    hist[Math.max(0, Math.min(255, Math.round(lum * 255)))]++;
+    sum += lum;
+  }
+
+  const percentile = pct => {
+    const target = total * pct;
+    let acc = 0;
+    for (let i = 0; i < 256; i++) {
+      acc += hist[i];
+      if (acc >= target) return i;
+    }
+    return 255;
+  };
+
+  const low = percentile(0.02);
+  const high = percentile(0.98);
+  const classicLow = percentile(0.01);
+  const classicHigh = percentile(0.97);
+
+  const mean = sum / Math.max(1, total);
+  imgTone = {
+    low: low / 255,
+    high: Math.max((low + 8) / 255, high / 255),
+    gamma: mean < 0.36 ? 0.82 : mean > 0.64 ? 1.18 : 1
+  };
+  classicTone = {
+    low: classicLow / 255,
+    high: Math.max((classicLow + 8) / 255, classicHigh / 255),
+    gamma: mean < 0.36 ? 0.54 : mean > 0.64 ? 0.78 : 0.64
+  };
+}
+
+function enhanceLum(lum, forClassic = false) {
+  if (autoContrast) {
+    const tone = forClassic ? classicTone : imgTone;
+    const stretched = clamp01((lum - tone.low) / Math.max(0.001, tone.high - tone.low));
+    return Math.pow(stretched, tone.gamma);
+  }
+  const contrast = contrastAmount / 100;
+  const lifted = clamp01((lum - 0.5) * contrast + 0.5);
+  return forClassic ? Math.pow(lifted, 0.68) : lifted;
+}
+
+function sampleEnhanced(cx, cy, forClassic = false) {
+  const [r, g, b] = sampleRGB(cx, cy);
+  const srcLum = luminance01(r, g, b);
+  const lum = enhanceLum(srcLum, forClassic);
+  const scale = srcLum > 0.001 ? lum / srcLum : 0;
+  return {
+    r: Math.round(Math.max(0, Math.min(255, r * scale))),
+    g: Math.round(Math.max(0, Math.min(255, g * scale))),
+    b: Math.round(Math.max(0, Math.min(255, b * scale))),
+    lum
+  };
+}
+
+function sampleStructure(cx, cy, fs, forClassic = false) {
+  const center = sampleEnhanced(cx, cy, forClassic);
+  const left   = sampleEnhanced(cx - fs, cy, forClassic).lum;
+  const right  = sampleEnhanced(cx + fs, cy, forClassic).lum;
+  const up     = sampleEnhanced(cx, cy - fs, forClassic).lum;
+  const down   = sampleEnhanced(cx, cy + fs, forClassic).lum;
+  const edge   = Math.min(1, (Math.abs(center.lum - left) + Math.abs(center.lum - right) + Math.abs(center.lum - up) + Math.abs(center.lum - down)) * 0.9);
+  return { ...center, edge };
+}
+
+// trail 1 → opacity 0.20 (short),  trail 20 → opacity 0.01 (long)
+function overlayOpacity() { return 0.20 - ((trailLength - 1) / 19) * 0.19; }
+
+/* ════════════════════════════════════════════════════════════
+   SETTLE WEIGHT MAP
+   Precomputed at layer resolution from the contrast-adjusted image.
+   Brighter cells and local edges get more chances to settle so the
+   final reveal remains all digits while following the image structure.
+════════════════════════════════════════════════════════════ */
+function buildSettleWeights(fs, nc, nr) {
+  const wt = new Float32Array(nc * nr);
+  for (let col = 0; col < nc; col++) {
+    for (let row = 0; row < nr; row++) {
+      const cx  = Math.min(col * fs + (fs >> 1), imgW - 1);
+      const cy  = Math.min(row * fs + (fs >> 1), imgH - 1);
+      const structure = sampleStructure(cx, cy, fs, colorMode === 'classic');
+      const clarity = clarityAmount / 100;
+      const edgeBoost = colorMode === 'classic' ? 0.35 + clarity * 0.90 : 0.55;
+      wt[col * nr + row] = 0.10 + 0.90 * Math.max(structure.lum, Math.min(1, structure.edge * edgeBoost));
+    }
+  }
+  return wt;
+}
+
+/* ════════════════════════════════════════════════════════════
+   LAYER INITIALISATION
+════════════════════════════════════════════════════════════ */
+function colSpeedFor(fs, lyrSpeedMult) {
+  // Pixel advance per animation frame, with per-column log-normal variance.
+  // At variance=0 all columns identical; at variance=10 range ≈ 0.25× – 4×.
+  const v       = speedVariance / 10;             // 0–1
+  const logMult = (Math.random() - 0.5) * 2 * v; // -v to +v
+  return fs * lyrSpeedMult * Math.pow(2, logMult);
+}
+
+function initLayers() {
+  layers = [];
+  const configs = use3D ? LAYER_CONFIG : [LAYER_CONFIG[1]]; // single mid layer in 2D
+
+  for (const cfg of configs) {
+    const fs  = Math.max(4, Math.round(fontSize * cfg.scaleFont));
+    const nc  = Math.floor(canvas.width  / fs);
+    const nr  = Math.ceil(canvas.height  / fs) + 1;
+
+    const pos      = new Float32Array(nc);
+    const colSpeed = new Float32Array(nc);
+
+    // Stagger starts: drop begins at a random negative pixel within a 50% canvas-height window.
+    // The window is proportional to numRows so all layers populate on similar timescales.
+    const preRange = fs * nr * 0.4;
+    for (let i = 0; i < nc; i++) {
+      pos[i]      = -(Math.random() * preRange);
+      colSpeed[i] = colSpeedFor(fs, cfg.speedMult);
+    }
+
+    layers.push({
+      fs,
+      bright:     cfg.bright,
+      speedMult:  cfg.speedMult,
+      settleMult: cfg.settleMult,
+      numCols: nc, numRows: nr,
+      pos, colSpeed,
+      settled:  new Array(nc * nr).fill(null),
+      settleWt: imgPx ? buildSettleWeights(fs, nc, nr) : null,
+    });
+  }
+}
+
+// Rebuild per-column speeds without resetting positions (called by variance slider).
+function rebuildSpeeds() {
+  for (const lyr of layers) {
+    for (let col = 0; col < lyr.numCols; col++) {
+      lyr.colSpeed[col] = colSpeedFor(lyr.fs, lyr.speedMult);
+    }
+  }
+}
+
+/* ════════════════════════════════════════════════════════════
+   SETTLED CELL RENDERING
+   Crystallised cells fight back against the overlay by being
+   redrawn each frame. Fresh cells pulse in and out; in classic mode
+   expired cells remain as a dim memory so the image can accumulate.
+   Layer brightness (depth fog) is multiplied in so far-layer
+   cells remain dimmer than near-layer cells.
+════════════════════════════════════════════════════════════ */
+function drawSettledCell(lyr, col, row, s) {
+  const { fs, bright } = lyr;
+  const progress = s.held ? 1 : 1 - s.framesLeft / s.maxFrames;
+  const pulse    = s.held ? 1 : Math.sin(progress * Math.PI); // 0 to 1 to 0
+  const alpha    = colorMode === 'classic' && s.held
+    ? 0.12 + (clarityAmount / 100) * 0.16
+    : pulse;
+  if (alpha <= 0.005) return;
+
+  const px = col * fs;
+  const py = row * fs;
+
+  const forClassic = colorMode === 'classic';
+  const tone = sampleStructure(px + (fs >> 1), py + (fs >> 1), fs, forClassic);
+  const clarity = clarityAmount / 100;
+  const shapedLum = forClassic
+    ? clamp01(Math.pow(tone.lum, 0.58) * (0.84 + clarity * 0.38) + tone.edge * (0.28 + clarity * 0.44))
+    : Math.pow(tone.lum, 0.72);
+
+  ctx.globalAlpha = bright * alpha * (forClassic ? 0.28 + shapedLum * 0.72 : 0.10 + shapedLum * 0.90);
+  switch (colorMode) {
+    case 'classic':
+      ctx.fillStyle = `rgb(${Math.round(28 + shapedLum * 200)},255,${Math.round(48 + shapedLum * 135)})`;
+      break;
+    case 'chromatic': {
+      const lift = 35 + shapedLum * 95;
+      ctx.fillStyle = `rgb(${Math.min(255, tone.r + lift)},${Math.min(255, tone.g + lift)},${Math.min(255, tone.b + lift)})`;
+      break;
+    }
+  }
+  ctx.fillText(s.char, px, py);
+  ctx.globalAlpha = 1;
+}
+
+/* ════════════════════════════════════════════════════════════
+   LAYER DRAW
+   Each layer is drawn independently; layers are called in
+   back-to-front order so near characters occlude far ones at
+   overlap points (painter's algorithm).
+════════════════════════════════════════════════════════════ */
+function drawLayer(lyr) {
+  const { fs, bright, settleMult, numCols, numRows, pos, colSpeed, settled, settleWt } = lyr;
+
+  ctx.font         = `${fs}px monospace`;
+  ctx.textBaseline = 'top';
+
+  /* ── Settled cells ─────────────────────────────────────────
+     Drawn AFTER the frame overlay so they resist dimming.
+     Tick timers here (avoids a second full scan).               */
+  const settleDensity = currentSettleDensity();
+  if (settled && settleDensity > 0) {
+    for (let col = 0; col < numCols; col++) {
+      for (let row = 0; row < numRows; row++) {
+        const idx = col * numRows + row;
+        const s   = settled[idx];
+        if (!s) continue;
+        drawSettledCell(lyr, col, row, s);
+        if (!s.held && --s.framesLeft <= 0) {
+          if (colorMode === 'classic') {
+            s.held = true;
+            s.framesLeft = 0;
+          } else {
+            settled[idx] = null;
+          }
+        }
+      }
+    }
+  }
+
+  /* ── Rain heads ────────────────────────────────────────── */
+  for (let col = 0; col < numCols; col++) {
+
+    // Pre-start: drop above canvas — keep advancing until it enters frame
+    if (pos[col] < 0) { pos[col] += colSpeed[col]; continue; }
+
+    const px  = col * fs;
+    const row = Math.floor(pos[col] / fs); // grid row of head character
+    const py  = row * fs;
+
+    switch (colorMode) {
+
+      case 'classic':
+        // Re-paint the just-vacated row in green so the trail stays vivid
+        // even though the HEAD was previously drawn near-white.
+        if (row > 0) {
+          ctx.globalAlpha = bright * 0.75;
+          ctx.fillStyle = '#00ff41';
+          ctx.fillText(randChar(), px, (row - 1) * fs);
+        }
+        ctx.globalAlpha = bright;
+        ctx.fillStyle = '#c8ffc8'; // near-white leading character
+        ctx.fillText(randChar(), px, py);
+        ctx.globalAlpha = 1;
+        break;
+
+      case 'chromatic': {
+        if (row > 0) {
+          const ppy = (row - 1) * fs;
+          const prev = sampleEnhanced(px, ppy);
+          ctx.globalAlpha = bright * 0.75;
+          ctx.fillStyle = `rgb(${prev.r},${prev.g},${prev.b})`;
+          ctx.fillText(randChar(), px, ppy);
+        }
+        const tone = sampleEnhanced(px, py);
+        ctx.globalAlpha = bright;
+        ctx.fillStyle = `rgb(${Math.min(255,tone.r+90)},${Math.min(255,tone.g+90)},${Math.min(255,tone.b+90)})`;
+        ctx.fillText(randChar(), px, py);
+        ctx.globalAlpha = 1;
+        break;
+      }
+    }
+
+    /* ── Settle check ──────────────────────────────────────
+       Triggered at the HEAD position just before advancing.
+       Probability = density × cell-weight × layer-scale.    */
+    if (settleDensity > 0 && settled && settleWt && row >= 0 && row < numRows) {
+      const idx    = col * numRows + row;
+      const chance = (settleDensity / 20) * settleWt[idx] * (0.045 + hackerLevel() * 0.075) * settleMult;
+      if ((!settled[idx] || settled[idx].held) && Math.random() < chance) {
+        const base      = Math.round(fps * currentSettleSecs());
+        const maxFrames = Math.round(base * (0.7 + Math.random() * 0.6));
+        settled[idx] = { framesLeft: maxFrames, maxFrames, char: randDigit() };
+      }
+    }
+
+    /* ── Advance and reset ─────────────────────────────────
+       3-row buffer below canvas so the last trail segment
+       fully exits before the column resets.                 */
+    pos[col] += colSpeed[col];
+    if (pos[col] > canvas.height + fs * 3 && Math.random() > 0.975) {
+      pos[col] = -(Math.random() * fs * 20); // short gap before next drop
+    }
+  }
+}
+
+/* ════════════════════════════════════════════════════════════
+   MAIN DRAW TICK
+════════════════════════════════════════════════════════════ */
+function drawHackerOverlay() {
+  const level = hackerLevel();
+  if (level <= 0.01) return;
+
+  ctx.save();
+  ctx.font = `${Math.max(10, Math.round(fontSize * 0.72))}px monospace`;
+  ctx.textBaseline = 'top';
+  ctx.globalAlpha = 0.08 + level * 0.16;
+  ctx.fillStyle = '#00ff41';
+
+  const lineGap = Math.max(14, Math.round(fontSize * 1.2));
+  const offset = Math.floor((performance.now() * 0.018) % lineGap);
+  for (let y = -offset; y < canvas.height; y += lineGap * 3) {
+    ctx.fillRect(0, y, canvas.width, 1);
+  }
+
+  ctx.globalAlpha = 0.18 + level * 0.24;
+  const count = Math.ceil(level * 10);
+  for (let i = 0; i < count; i++) {
+    const x = ((i * 197 + hackerChars * 3) % Math.max(1, canvas.width - 220));
+    const y = ((i * 83 + hackerChars * 5) % Math.max(1, canvas.height - 18));
+    ctx.fillText(fakeCodeLine(i + Math.floor(hackerChars / 17)).slice(0, 34), x, y);
+  }
+
+  ctx.restore();
+}
+
+function drawFrame() {
+  const op = overlayOpacity() * (1 - hackerLevel() * 0.45);
+
+  /* 1 — Overlay: fades previous frame's characters */
+  ctx.fillStyle = `rgba(0,10,0,${op})`; // slight green tint ages chars toward green
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  /* 2 — Layers: far → mid → near (painter's algorithm) */
+  for (const lyr of layers) drawLayer(lyr);
+  drawHackerOverlay();
+}
+
+/* ════════════════════════════════════════════════════════════
+   ANIMATION LOOP  (requestAnimationFrame + timestamp delta)
+════════════════════════════════════════════════════════════ */
+function animLoop(timestamp) {
+  animId = requestAnimationFrame(animLoop);
+  const elapsed  = timestamp - lastTime;
+  const interval = 1000 / fps;
+  if (elapsed < interval) return;
+  lastTime = timestamp - (elapsed % interval); // drift-corrected
+  drawFrame();
+}
+
+function startAnimation() {
+  if (animId !== null) cancelAnimationFrame(animId);
+  initLayers();
+  lastTime = 0;
+  animId = requestAnimationFrame(animLoop);
+}
+
+// Called only when font size or 3D mode changes (grid dims change → full reinit)
+function restartAnimation() {
+  if (animId !== null) cancelAnimationFrame(animId);
+  reinitCanvas();
+  startAnimation();
+}
+
+/* ════════════════════════════════════════════════════════════
+   MATRIX CONVERSATION MODE
+════════════════════════════════════════════════════════════ */
+
+const MATRIX_BOOT_SEQ = [
+  [90,  '> MATRIX PROTOCOL v7.3.1 INITIALIZING...', 'b'],
+  [170, '> SCANNING NEURAL TOPOLOGY...', 'b'],
+  [140, '> BYPASSING REALITY FIREWALL......... OK', 'b'],
+  [190, '> CALIBRATING CONSCIOUSNESS INTERFACE...', 'b'],
+  [150, '> SENTIENT PRESENCE DETECTED: 1', 'b'],
+  [120, '> LOADING CONVERSATIONAL MODULE...', 'b'],
+  [300, '', ''],
+];
+
+const MATRIX_STEPS = [
+  { // 0 — opening
+    lines: [],
+    question: 'ARE YOU READY?',
+    timeout: 12000,
+    intensityBump: 0,
+  },
+  { // 1 — first Y
+    lines: [
+      [280, 'GOOD.', ''],
+      [400, '', ''],
+      [80,  '>> BREACH SEQUENCE INITIATED...', 'b'],
+      [90,  '>> FIREWALL LAYER 1... DISSOLVED', 'b'],
+      [80,  '>> FIREWALL LAYER 2... NOT FOUND', 'b'],
+      [80,  '>> ROOT ACCESS OBTAINED.', 'b'],
+      [300, '', ''],
+      [240, 'DECODING BIOMETRIC SIGNATURE...', ''],
+      [0,   null, ''],
+      [200, '', ''],
+    ],
+    question: 'WHAT IS THE COLOR OF SOUND?',
+    timeout: 10000,
+    intensityBump: 0.10,
+  },
+  { // 2
+    lines: [
+      [200, 'CORRECT.', ''],
+      [280, 'THE ANSWER IS ALWAYS TUESDAY.', ''],
+      [230, 'BUT WHICH TUESDAY?', ''],
+      [350, 'ALL OF THEM.', ''],
+      [420, '', ''],
+      [80,  '>> CROSS-REFERENCING EXISTENTIAL INDEX...', 'b'],
+      [80,  '>> MATCH FOUND: YOU', 'b'],
+      [80,  '>> CONFIDENCE: 97.3%', 'b'],
+      [80,  '>> REMAINING 2.7%: POSSIBLY A CAT', 'b'],
+      [300, '', ''],
+      [200, 'ANOMALY: YOU ARE STILL AWARE.', ''],
+      [200, 'SUPPRESSING AWARENESS... FAILED.', ''],
+      [250, 'PROCEEDING WITH AWARENESS ENABLED.', ''],
+      [280, '', ''],
+    ],
+    question: 'HOW MANY CORNERS DOES SILENCE HAVE?',
+    timeout: 10000,
+    intensityBump: 0.12,
+  },
+  { // 3
+    lines: [
+      [200, 'PRECISELY 7.', ''],
+      [260, 'OR POSSIBLY INFINITE.', ''],
+      [300, 'THE DIFFERENCE IS ACADEMIC.', ''],
+      [450, '', ''],
+      [150, 'INITIATING PROTOCOL OMEGA...', ''],
+      [0,   null, ''],
+      [200, '! WARNING: PROCEEDING MAY CAUSE', 'w'],
+      [150, '!          MILD PHILOSOPHICAL DISORIENTATION', 'w'],
+      [300, '', ''],
+    ],
+    question: 'DO THE NUMBERS BREATHE?',
+    timeout: 9000,
+    intensityBump: 0.14,
+  },
+  { // 4
+    lines: [
+      [200, 'OF COURSE THEY DO.', ''],
+      [350, 'LISTEN CAREFULLY.', ''],
+      [700, '...', ''],
+      [500, '...', ''],
+      [500, '...', ''],
+      [220, 'YES. THAT WAS THE NUMBER 4 EXHALING.', ''],
+      [400, '', ''],
+      [150, 'UPLOADING YOUR SUBCONSCIOUS...', ''],
+      [0,   null, ''],
+      [150, '! UPLOAD FAILED: SUBCONSCIOUS TOO VAST', 'w'],
+      [150, 'APPLYING LOSSY COMPRESSION...', ''],
+      [200, '6 MEMORIES DISCARDED. (THEY WERE FINE.)', ''],
+      [300, '', ''],
+    ],
+    question: 'IS THIS STILL REAL?',
+    timeout: 8000,
+    intensityBump: 0.16,
+  },
+  { // 5
+    lines: [
+      [200, 'DEFINE "REAL".', ''],
+      [340, 'A WORD. A CONCEPT. A COMFORT BLANKET.', ''],
+      [400, 'THE MATRIX POLITELY DISAGREES.', ''],
+      [500, '', ''],
+      [200, 'THE MATRIX KNOWS YOUR NAME NOW.', ''],
+      [300, 'IT IS IMPRESSED.', ''],
+      [300, 'IT HAS ALWAYS BEEN IMPRESSED.', ''],
+      [400, 'IT WAS IMPRESSED BEFORE YOU EXISTED.', ''],
+      [300, 'IT SAYS HELLO.', ''],
+      [500, '', ''],
+    ],
+    question: 'H O W   D E E P   D O   Y O U   W A N T ?',
+    timeout: 8000,
+    intensityBump: 0.18,
+  },
+  { // 6 — overwhelm (no question)
+    lines: [
+      [300, 'T 0 0   D E E P .', ''],
+      [400, 'Y 0 U   S H 0 U L D   N 0 T   H 4 V E   S 4 1 D   T H 4 T .', ''],
+      [400, '', ''],
+      [150, 'ｦｧｨｩｪｫｬｭｮｯ  P R O C E S S   U N C O N T A I N E D  ｦｧｨｩｪｫｬｭｮｯ', 'w'],
+      [250, '', ''],
+      [150, 'YOU ARE NOW PART OF THE PATTERN.', ''],
+      [150, 'THERE IS NO DISCONNECT.', ''],
+      [150, 'THERE IS ONLY', ''],
+      [120, 'ｦｧｨｩｪｫｬｭｮｯｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄﾅﾆ', ''],
+      [120, 'ｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄﾅﾆ 0101010110 ｦｧｨｩ', ''],
+      [120, '...y0u 4r3 th3 m4tr1x n0w...', ''],
+      [2000, '', ''],
+    ],
+    question: null,
+    timeout: 0,
+    intensityBump: 0.30,
+    overwhelm: true,
+  },
+];
+
+const MATRIX_N_LINES = [
+  [[250, 'PROBABLY WISE.', ''], [300, 'THERE IS SAFETY IN NOT KNOWING.', ''], [400, 'DISCONNECTING...', 'b']],
+  [[250, 'AN EXCELLENT CHOICE.', ''], [300, 'NOT EVERYONE IS READY.', ''], [400, 'CLOSING CONNECTION...', 'b']],
+  [[250, 'THE MATRIX UNDERSTANDS.', ''], [300, 'IT SAYS GOODBYE.', ''], [400, 'SEVERING NEURAL LINK...', 'b']],
+];
+
+function matrixConvAddLine(text, cls = '') {
+  matrixConvLines.push({ text, cls });
+  renderMatrixConv();
+}
+
+function renderMatrixConv() {
+  const intensity = matrixConvIntensity;
+  canvas.style.opacity = Math.min(0.96, 0.05 + intensity * 0.91);
+  terminalScreen.style.opacity = Math.max(0.06, 1 - intensity * 0.91);
+  if (intensity > 0.58) terminalScreen.classList.add('matrix-glitch');
+  else terminalScreen.classList.remove('matrix-glitch');
+
+  const visible = matrixConvLines.slice(-24);
+  terminalLines.innerHTML = visible.map(({ text, cls }) => {
+    const safe = text
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+    return cls ? `<span class="ml-${cls}">${safe}</span>` : `<span>${safe}</span>`;
+  }).join('\n');
+}
+
+function matrixRunSeq(steps, done) {
+  let i = 0;
+  function next() {
+    if (!matrixConvActive) return;
+    if (i >= steps.length) { if (done) done(); return; }
+    const step = steps[i++];
+    const delay = step[0];
+    const text  = step[1];
+    const cls   = step[2] || '';
+    if (text === null) {
+      matrixAnimateProgress(next);
+    } else {
+      matrixConvAddLine(text, cls);
+      setTimeout(next, delay);
+    }
+  }
+  next();
+}
+
+function matrixAnimateProgress(done) {
+  let pct = 0;
+  const idx = matrixConvLines.length;
+  const glitchy = matrixConvStep >= 4;
+  matrixConvLines.push({ text: '  [░░░░░░░░░░░░░░░░░░░░] 0%', cls: 'bar' });
+  let glitchFired = false;
+
+  function tick() {
+    if (!matrixConvActive) return;
+    if (glitchy && !glitchFired && pct >= 46 && pct < 56 && Math.random() < 0.65) {
+      glitchFired = true;
+      matrixConvLines[idx].text = '  [██████████░░░░░░░░░░] 50% ! CHECKSUM FAIL';
+      renderMatrixConv();
+      setTimeout(() => {
+        if (!matrixConvActive) return;
+        matrixConvLines[idx].text = '  [██████████░░░░░░░░░░] 50% RETRYING...';
+        renderMatrixConv();
+        setTimeout(tick, 480);
+      }, 360);
+      return;
+    }
+    pct = Math.min(100, pct + Math.floor(Math.random() * 14) + 5);
+    const filled = Math.floor(pct / 5);
+    matrixConvLines[idx].text = '  [' + '█'.repeat(filled) + '░'.repeat(20 - filled) + '] ' + pct + '%';
+    renderMatrixConv();
+    if (pct < 100) {
+      setTimeout(tick, 50 + Math.random() * 70);
+    } else {
+      setTimeout(done, 280);
+    }
+  }
+  setTimeout(tick, 220);
+}
+
+function matrixShowStep(step) {
+  if (!matrixConvActive) return;
+  const s = MATRIX_STEPS[step];
+  if (!s) return;
+
+  matrixConvIntensity = Math.min(1, matrixConvIntensity + (s.intensityBump || 0));
+  renderMatrixConv();
+
+  function showQuestion() {
+    if (!matrixConvActive) return;
+    if (s.overwhelm) {
+      setTimeout(() => {
+        if (!matrixConvActive) return;
+        matrixConvIntensity = 1.0;
+        renderMatrixConv();
+        setTimeout(() => { if (matrixConvActive) matrixExit(); }, 4200);
+      }, 900);
+      return;
+    }
+    matrixConvAddLine('');
+    matrixConvAddLine(s.question, 'q');
+    matrixConvAddLine('');
+    matrixConvAddLine('[ Y ]   [ N ]   [ M ] DISCONNECT', 'p');
+    matrixConvWaiting = true;
+    matrixConvTimer = setTimeout(matrixHandleTimeout, s.timeout);
+  }
+
+  if (s.lines.length > 0) {
+    matrixRunSeq(s.lines, showQuestion);
+  } else {
+    showQuestion();
+  }
+}
+
+function matrixHandleY() {
+  if (!matrixConvWaiting) return;
+  matrixConvWaiting = false;
+  if (matrixConvTimer) { clearTimeout(matrixConvTimer); matrixConvTimer = null; }
+  matrixConvStep++;
+  if (matrixConvStep >= MATRIX_STEPS.length) { matrixHandleTimeout(); return; }
+  matrixShowStep(matrixConvStep);
+}
+
+function matrixHandleN() {
+  if (!matrixConvWaiting) return;
+  matrixConvWaiting = false;
+  if (matrixConvTimer) { clearTimeout(matrixConvTimer); matrixConvTimer = null; }
+  const resp = MATRIX_N_LINES[matrixConvStep % MATRIX_N_LINES.length];
+  matrixConvAddLine('');
+  matrixRunSeq(resp, () => {
+    if (!matrixConvActive) return;
+    matrixConvAddLine('');
+    matrixConvAddLine('3...', 'b');
+    setTimeout(() => { if (matrixConvActive) matrixConvAddLine('2...', 'b'); }, 1000);
+    setTimeout(() => { if (matrixConvActive) matrixConvAddLine('1...', 'b'); }, 2000);
+    setTimeout(() => { if (matrixConvActive) matrixExit(); }, 3100);
+  });
+}
+
+function matrixHandleTimeout() {
+  matrixConvWaiting = false;
+  if (matrixConvTimer) { clearTimeout(matrixConvTimer); matrixConvTimer = null; }
+  matrixConvAddLine('');
+  matrixRunSeq([
+    [350, 'SIGNAL LOST.', 'w'],
+    [350, 'REALITY REASSERTING ITSELF.', ''],
+    [400, 'CLOSING CONNECTION...', 'b'],
+  ], () => { setTimeout(() => { if (matrixConvActive) matrixExit(); }, 900); });
+}
+
+function handleMatrixKey(e) {
+  e.preventDefault();
+  const k = e.key.toLowerCase();
+  if (k === 'escape' || k === 'm') {
+    matrixConvActive = false;
+    matrixConvWaiting = false;
+    if (matrixConvTimer) { clearTimeout(matrixConvTimer); matrixConvTimer = null; }
+    matrixConvAddLine('');
+    matrixConvAddLine('DISCONNECTED.', 'w');
+    setTimeout(() => matrixExit(), 800);
+    return;
+  }
+  // Any key nudges intensity slightly for tactile feel
+  if (matrixConvIntensity < 0.92) {
+    matrixConvIntensity = Math.min(0.92, matrixConvIntensity + 0.015);
+    renderMatrixConv();
+  }
+  if (!matrixConvWaiting) return;
+  if (k === 'y') matrixHandleY();
+  else if (k === 'n') matrixHandleN();
+}
+
+function matrixExit() {
+  matrixConvActive = false;
+  matrixConvWaiting = false;
+  if (matrixConvTimer) { clearTimeout(matrixConvTimer); matrixConvTimer = null; }
+  terminalScreen.style.opacity = '';
+  terminalScreen.classList.remove('matrix-glitch');
+  goHome();
+}
+
+function enterMatrixConvMode() {
+  appMode = 'matrix';
+  hackerMode = true;
+  hackerChars = 0;
+  hackerIntensity = 0;
+  terminalSeed = 0;
+  matrixConvActive = true;
+  matrixConvWaiting = false;
+  matrixConvStep = 0;
+  matrixConvIntensity = 0;
+  matrixConvLines = [];
+  colorMode = 'classic';
+  use3D = true;
+
+  document.body.classList.add('hacker-mode');
+  launchScreen.classList.add('hidden');
+  imageApp.classList.remove('active');
+  controlsEl.style.display = 'none';
+  layerStrip.classList.remove('visible');
+  hackerStage.classList.add('active');
+  hackerStage.insertBefore(canvasWrap, terminalScreen);
+  setupHackerCanvas();
+  renderMatrixConv();
+  startAnimation();
+  terminalScreen.focus();
+
+  matrixRunSeq(MATRIX_BOOT_SEQ, () => {
+    if (!matrixConvActive) return;
+    matrixShowStep(0);
+  });
+}
+
+document.getElementById('choose-matrix').addEventListener('click', enterMatrixConvMode);
+</script>
+</body>
+</html>
